@@ -360,6 +360,11 @@ Postgres database. Set the Render build command to
 `pip install -r requirements.txt`. Set its start command to the `startCommand`
 in `render.yaml`:
 
+The root `.python-version` file pins Render to Python 3.12 to match the (added as a vairiable in render instead)
+development environment and avoid unexpected Python-version wheel builds. The
+Pydantic pin is `2.11.7`, which satisfies Supabase Realtime's minimum Pydantic
+requirement.
+
 ```text
 alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
 ```
