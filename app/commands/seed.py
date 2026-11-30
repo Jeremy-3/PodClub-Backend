@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -11,6 +11,7 @@ from app.core.perm_names import (
     GRANTS,
     PERMISSION_NAMES,
     ROLE_NAMES,
+    ROLE_ADMIN,
     ROLE_CLUB_MEMBER,
     ROLE_CLUB_MODERATOR,
     ROLE_SCOPES,
@@ -18,6 +19,7 @@ from app.core.perm_names import (
     ROLE_USER,
 )
 from app.core.security import hash_password
+from app.db.base import Base
 from app.db.session import get_db
 from app.models.episodes import Episodes
 from app.models.invites import Invites
@@ -35,11 +37,12 @@ from app.models.users import Users
 ModelT = TypeVar("ModelT")
 
 DUMMY_USERS = (
-    ("alice", "alice@podclub.io"),
-    ("bob", "bob@podclub.io"),
-    ("carol", "carol@podclub.io"),
-    ("dave", "dave@podclub.io"),
-    ("erin", "erin@podclub.io"),
+    ("alice", "alice@podclub.io", ROLE_USER),
+    ("bob", "bob@podclub.io", ROLE_USER),
+    ("carol", "carol@podclub.io", ROLE_USER),
+    ("dave", "dave@podclub.io", ROLE_USER),
+    ("erin", "erin@podclub.io", ROLE_USER),
+    ("demo_admin", "demo_admin@podclub.io", ROLE_ADMIN),
 )
 DUMMY_PASSWORD = "Password123!"
 PERMISSION_NAMES_SORTED = tuple(sorted(PERMISSION_NAMES))
@@ -59,6 +62,41 @@ def get_or_create(
     db.add(instance)
     db.flush()
     return instance, True
+
+
+def _sync_postgres_id_sequences(db: Session) -> None:
+    if db.bind is None or db.bind.dialect.name != "postgresql":
+        return
+
+    preparer = db.bind.dialect.identifier_preparer
+    for table in Base.metadata.sorted_tables:
+        id_column = table.c.get("id")
+        if id_column is None or not id_column.primary_key:
+            continue
+
+        qualified_table = f"{table.schema or 'public'}.{table.name}"
+        sequence = db.execute(
+            text("SELECT pg_get_serial_sequence(:table_name, 'id')"),
+            {"table_name": qualified_table},
+        ).scalar_one_or_none()
+        if sequence is None:
+            continue
+
+        sequence_sql = ".".join(
+            preparer.quote(part) for part in sequence.split(".")
+        )
+        sequence_state = db.execute(
+            text(f"SELECT last_value, is_called FROM {sequence_sql}")
+        ).one()
+        last_value, is_called = sequence_state
+        max_id = db.query(func.max(id_column)).scalar()
+        if max_id is None or (is_called and last_value >= max_id):
+            continue
+        next_base = max(last_value if is_called else 0, max_id)
+        db.execute(
+            text("SELECT setval(CAST(:sequence_name AS regclass), :new_value, true)"),
+            {"sequence_name": sequence, "new_value": next_base},
+        )
 
 
 def _get_or_create_user(
@@ -241,9 +279,9 @@ def _seed_super_admin(db: Session, role_id: int) -> Users:
 def _seed_dummy_data(db: Session, roles: dict[str, Roles]) -> None:
     users = {
         username: _get_or_create_user(
-            db, username, email, DUMMY_PASSWORD, roles[ROLE_USER].id
+            db, username, email, DUMMY_PASSWORD, roles[role_name].id
         )
-        for username, email in DUMMY_USERS
+        for username, email, role_name in DUMMY_USERS
     }
 
     clubs: dict[str, PodClubs] = {}
@@ -408,10 +446,12 @@ def seed(
     include_dummy: bool = False,
     reset_permissions: bool = False,
 ) -> dict[str, Roles]:
+    _sync_postgres_id_sequences(db)
     roles = _seed_roles_and_permissions(db, reset_permissions=reset_permissions)
     _seed_super_admin(db, roles[ROLE_SUPER_ADMIN].id)
     if include_dummy:
         _seed_dummy_data(db, roles)
+    _sync_postgres_id_sequences(db)
     return roles
 
 
@@ -438,10 +478,14 @@ def _print_summary(db: Session, include_dummy: bool) -> None:
         )
     )
     if include_dummy:
-        print("Dummy logins:")
-        for _, email in DUMMY_USERS:
-            print(f"  {email}")
-        print(f"  Password: {DUMMY_PASSWORD}")
+        print("Dummy logins (password: Password123!):")
+        for username, email, role_name in DUMMY_USERS:
+            print(f"  {username}: {email} (platform role: {role_name})")
+        print("Club-role examples:")
+        print("  alice: owner of PodClub Demo One")
+        print("  bob: moderator of PodClub Demo One")
+        print("  dave: member of PodClub Demo One")
+        print("  carol: moderator of PodClub Demo Two")
 
 
 def main() -> None:
