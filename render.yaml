@@ -5,6 +5,7 @@ services:
     plan: free
     region: oregon
     healthCheckPath: /health
+    buildCommand: pip install -r requirements.txt
     envVars:
       - key: APP_ENV
         value: production
@@ -25,9 +26,9 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
-        value: podclub-media
+        value: podclub-files
       - key: MAX_AUDIO_MB
-        value: "50"
+        value: "20"
       - key: MAX_IMAGE_MB
         value: "5"
       - key: ALLOW_EXTERNAL_MEDIA_URLS

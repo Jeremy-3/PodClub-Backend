@@ -143,7 +143,30 @@ python -m app.commands.seed --dummy
 ```
 
 The dummy accounts use the `@podclub.io` addresses shown at the end of the seed
-output and the password `Password123!`.
+output and the password `Password123!`. The demo includes a platform `admin`
+account (`demo_admin@podclub.io`), standard users, and club owner/moderator/member
+examples. It does not create a dummy super-admin; the real super-admin is
+configured through `SUPERADMIN_*`.
+
+The demo episodes use clearly marked `example.com` placeholder audio URLs. To
+exercise the actual signed-upload flow against a configured local API and
+Supabase dev project, start the API and run:
+
+PowerShell:
+
+```powershell
+python -m app.commands.upload_test_audio --base-url http://localhost:8000
+```
+
+bash:
+
+```bash
+python -m app.commands.upload_test_audio --base-url http://localhost:8000
+```
+
+The command prompts for the demo account password, generates a short WAV in
+memory, obtains a signed URL, uploads it, and creates a test episode. It prints
+the episode ID and storage path, but never prints the signed URL or its token.
 
 To reconcile old permission names and system-role grants after a migration,
 first take a PostgreSQL backup and preview the reset:
@@ -333,8 +356,21 @@ The application additionally caps audio at `MAX_AUDIO_MB` and images at
 ### Render
 
 [`render.yaml`](render.yaml) creates one long-running API process and no Render
-Postgres database. The start command migrates, configures Storage, seeds roles,
-permissions, and the super admin, then starts one Uvicorn worker.
+Postgres database. Set the Render build command to
+`pip install -r requirements.txt`. Set its start command to the `startCommand`
+in `render.yaml`:
+
+```text
+alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
+```
+
+`alembic upgrade head` applies only migrations that have not already run; it
+does not recreate or reset the Supabase database. Keep `DATABASE_URL` pointed
+at the intended persistent Supabase **production** project. Do not add a Render
+database resource or use database drop/recreate commands. Database IDs are
+PostgreSQL auto-incrementing primary keys (already indexed); the seed command
+also advances any lagging ID sequences to at least the largest stored ID and
+never moves a sequence backwards.
 
 The dummy seed is prohibited in production. WebSocket state is held in process
 memory, so deployment must use exactly one worker. Multiple workers or replicas
