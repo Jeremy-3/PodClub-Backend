@@ -3,7 +3,7 @@ uvicorn[standard]==0.34.0
 SQLAlchemy==2.0.36
 psycopg2-binary==2.9.10
 alembic==1.14.0
-pydantic[email]==2.10.4
+pydantic[email]==2.11.7
 pydantic-settings==2.7.0
 python-dotenv==1.0.1
 python-multipart==0.0.20
