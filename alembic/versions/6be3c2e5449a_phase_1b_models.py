@@ -51,15 +51,59 @@ def _check_data_before_ddl(bind) -> None:
             + ", ".join(repr(value) for value in invalid_statuses)
         )
 
-    existing_roles = set(
-        bind.execute(sa.text("SELECT name FROM roles")).scalars().all()
-    )
-    missing_roles = [name for name in PLATFORM_ROLES if name not in existing_roles]
-    if missing_roles:
+    existing_rows = bind.execute(
+        sa.text("SELECT id, name FROM roles ORDER BY id")
+    ).all()
+    existing_by_name = {name: role_id for role_id, name in existing_rows}
+
+    super_admin_id = existing_by_name.get("super_admin")
+    if super_admin_id is not None and super_admin_id != 1:
         raise RuntimeError(
-            "Run the Phase 1A seed before this migration; missing platform roles: "
-            + ", ".join(missing_roles)
+            "The super_admin role must have id 1 before this migration; "
+            f"found id {super_admin_id}"
         )
+
+    occupied_ids = {role_id for role_id, _ in existing_rows}
+    if super_admin_id is None and 1 in occupied_ids:
+        raise RuntimeError(
+            "Cannot create the super_admin role with id 1 because that role id "
+            "is already in use; resolve the roles table before migrating"
+        )
+
+    next_id = max(occupied_ids, default=0) + 1
+    for name in PLATFORM_ROLES:
+        if name in existing_by_name:
+            continue
+        role_id = 1 if name == "super_admin" else next_id
+        bind.execute(
+            sa.text(
+                "INSERT INTO roles "
+                "(id, name, active, created_at, updated_at) "
+                "VALUES (:id, :name, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            ),
+            {"id": role_id, "name": name},
+        )
+        next_id = max(next_id, role_id + 1)
+
+    sequence = bind.execute(
+        sa.text("SELECT pg_get_serial_sequence('public.roles', 'id')")
+    ).scalar_one_or_none()
+    if sequence is not None:
+        preparer = bind.dialect.identifier_preparer
+        sequence_sql = ".".join(
+            preparer.quote(part.strip('"')) for part in sequence.split(".")
+        )
+        last_value, is_called = bind.execute(
+            sa.text(f"SELECT last_value, is_called FROM {sequence_sql}")
+        ).one()
+        max_id = bind.execute(sa.text("SELECT MAX(id) FROM roles")).scalar_one()
+        if max_id is not None and (not is_called or last_value < max_id):
+            bind.execute(
+                sa.text(
+                    "SELECT setval(CAST(:sequence_name AS regclass), :new_value, true)"
+                ),
+                {"sequence_name": sequence, "new_value": max_id},
+            )
 
 
 def upgrade() -> None:
