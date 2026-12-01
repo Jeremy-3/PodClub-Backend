@@ -377,6 +377,10 @@ PostgreSQL auto-incrementing primary keys (already indexed); the seed command
 also advances any lagging ID sequences to at least the largest stored ID and
 never moves a sequence backwards.
 
+The Phase 1B migration creates the required platform role rows as part of the
+migration when they are missing. The normal seed then runs after all migrations
+to add permissions and the environment-configured super-admin user.
+
 The dummy seed is prohibited in production. WebSocket state is held in process
 memory, so deployment must use exactly one worker. Multiple workers or replicas
 will not share connections or events.
