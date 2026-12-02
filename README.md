@@ -142,11 +142,12 @@ python -m app.commands.seed --dummy
 python -m app.commands.seed --dummy
 ```
 
-The dummy accounts use the `@podclub.io` addresses shown at the end of the seed
-output and the password `Password123!`. The demo includes a platform `admin`
-account (`demo_admin@podclub.io`), standard users, and club owner/moderator/member
-examples. It does not create a dummy super-admin; the real super-admin is
-configured through `SUPERADMIN_*`.
+The demo accounts use the `@podclub.io` addresses shown by the seed command.
+For local development their shared password is `Password123!`. Production
+requires a `DEMO_PASSWORD` secret of 16-72 UTF-8 bytes; do not print or share it.
+The demo includes a platform `admin` account (`demo_admin@podclub.io`), standard
+users, and club owner/moderator/member examples. It does not create a dummy
+super-admin; the real super-admin is configured through `SUPERADMIN_*`.
 
 The demo episodes use clearly marked `example.com` placeholder audio URLs. To
 exercise the actual signed-upload flow against a configured local API and
@@ -360,13 +361,12 @@ Postgres database. Set the Render build command to
 `pip install -r requirements.txt`. Set its start command to the `startCommand`
 in `render.yaml`:
 
-The root `.python-version` file pins Render to Python 3.12 to match the (added as a vairiable in render instead)
-development environment and avoid unexpected Python-version wheel builds. The
-Pydantic pin is `2.11.7`, which satisfies Supabase Realtime's minimum Pydantic
-requirement.
+Render uses `PYTHON_VERSION` when configured; otherwise the root
+`.python-version` file pins it to Python 3.12. The Pydantic pin is `2.11.7`,
+which satisfies Supabase Realtime's minimum Pydantic requirement.
 
 ```text
-alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
+alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed --dummy && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
 ```
 
 `alembic upgrade head` applies only migrations that have not already run; it
@@ -381,7 +381,12 @@ The Phase 1B migration creates the required platform role rows as part of the
 migration when they are missing. The normal seed then runs after all migrations
 to add permissions and the environment-configured super-admin user.
 
-The dummy seed is prohibited in production. WebSocket state is held in process
+This deployment intentionally also seeds the demo users and content. The demo
+seed skips creating its clubs and sample content when `PodClub Demo One` already
+exists; role/permission reconciliation, the environment-configured super-admin,
+and ID-sequence synchronization still run. The demo includes a platform admin
+login, so set a unique, strong `DEMO_PASSWORD` in Render and treat these public
+demo accounts as real production accounts. WebSocket state is held in process
 memory, so deployment must use exactly one worker. Multiple workers or replicas
 will not share connections or events.
 
@@ -405,6 +410,7 @@ will not share connections or events.
 | `SUPERADMIN_NAME` | Yes | `Super Admin` |
 | `SUPERADMIN_EMAIL` | Yes | `admin@example.com` |
 | `SUPERADMIN_PASSWORD` | Yes | Long random password |
+| `DEMO_PASSWORD` | Yes for production demo seed | Unique random value, 16-72 UTF-8 bytes |
 | `ENABLE_DOCS` | No | `false` in production if Swagger should be hidden |
 
 Supabase keys must never be placed in Vercel/frontend environment variables or
