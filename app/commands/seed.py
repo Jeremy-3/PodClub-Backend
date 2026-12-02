@@ -10,10 +10,10 @@ from app.core.config import settings
 from app.core.perm_names import (
     GRANTS,
     PERMISSION_NAMES,
-    ROLE_NAMES,
     ROLE_ADMIN,
     ROLE_CLUB_MEMBER,
     ROLE_CLUB_MODERATOR,
+    ROLE_NAMES,
     ROLE_SCOPES,
     ROLE_SUPER_ADMIN,
     ROLE_USER,
@@ -121,6 +121,9 @@ def _get_or_create_user(
             raise RuntimeError(
                 f"Seed identity {username!r} conflicts with an existing user"
             )
+        if user.role_id != role_id:
+            user.role_id = role_id
+            db.flush()
         return user
 
     user = Users(
@@ -276,13 +279,28 @@ def _seed_super_admin(db: Session, role_id: int) -> Users:
     return user
 
 
-def _seed_dummy_data(db: Session, roles: dict[str, Roles]) -> None:
+def _seed_dummy_data(
+    db: Session,
+    roles: dict[str, Roles],
+    password: str = DUMMY_PASSWORD,
+) -> None:
     users = {
         username: _get_or_create_user(
-            db, username, email, DUMMY_PASSWORD, roles[role_name].id
+            db, username, email, password, roles[role_name].id
         )
         for username, email, role_name in DUMMY_USERS
     }
+
+    if (
+        db.query(PodClubs.id)
+        .filter(PodClubs.name == "PodClub Demo One")
+        .first()
+        is not None
+    ):
+        print(
+            "Demo club marker already exists; skipping demo clubs and sample content."
+        )
+        return
 
     clubs: dict[str, PodClubs] = {}
     for name, owner_name in (
@@ -445,12 +463,13 @@ def seed(
     db: Session,
     include_dummy: bool = False,
     reset_permissions: bool = False,
+    dummy_password: str = DUMMY_PASSWORD,
 ) -> dict[str, Roles]:
     _sync_postgres_id_sequences(db)
     roles = _seed_roles_and_permissions(db, reset_permissions=reset_permissions)
     _seed_super_admin(db, roles[ROLE_SUPER_ADMIN].id)
     if include_dummy:
-        _seed_dummy_data(db, roles)
+        _seed_dummy_data(db, roles, password=dummy_password)
     _sync_postgres_id_sequences(db)
     return roles
 
@@ -478,7 +497,7 @@ def _print_summary(db: Session, include_dummy: bool) -> None:
         )
     )
     if include_dummy:
-        print("Dummy logins (password: Password123!):")
+        print("Demo logins:")
         for username, email, role_name in DUMMY_USERS:
             print(f"  {username}: {email} (platform role: {role_name})")
         print("Club-role examples:")
@@ -506,8 +525,18 @@ def main() -> None:
         help="Confirm --reset-permissions without an interactive prompt",
     )
     args = parser.parse_args()
+    dummy_password = DUMMY_PASSWORD
     if args.dummy and settings.APP_ENV == "production":
-        parser.error("--dummy refuses to run when APP_ENV=production")
+        dummy_password = settings.DEMO_PASSWORD or ""
+        if not dummy_password:
+            parser.error(
+                "--dummy in production requires a strong DEMO_PASSWORD environment variable"
+            )
+        password_bytes = len(dummy_password.encode("utf-8"))
+        if password_bytes < 16 or password_bytes > 72:
+            parser.error(
+                "Production DEMO_PASSWORD must be at least 16 and at most 72 UTF-8 bytes"
+            )
     if args.yes and not args.reset_permissions:
         parser.error("--yes can only be used with --reset-permissions")
 
@@ -537,6 +566,7 @@ def main() -> None:
             db,
             include_dummy=args.dummy,
             reset_permissions=args.reset_permissions,
+            dummy_password=dummy_password,
         )
         db.commit()
         _print_summary(db, include_dummy=args.dummy)

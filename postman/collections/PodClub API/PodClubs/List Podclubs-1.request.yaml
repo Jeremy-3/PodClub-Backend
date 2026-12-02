@@ -1,5 +1,5 @@
 $kind: http-request
 name: List Podclubs
-url: ""
+url: "{{base_url}}/podclubs"
 method: GET
 order: 704

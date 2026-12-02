@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     SUPERADMIN_NAME: Optional[str] = None
     SUPERADMIN_EMAIL: Optional[str] = None
     SUPERADMIN_PASSWORD: Optional[str] = None
+    DEMO_PASSWORD: Optional[str] = None
 
     @property
     def supabase_storage_key(self) -> Optional[str]:
