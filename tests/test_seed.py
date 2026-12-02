@@ -7,8 +7,10 @@ from app.core.perm_names import (
     ROLE_CLUB_MODERATOR,
     ROLE_USER,
 )
+from app.models.episodes import Episodes
 from app.models.podclub_members import PodClubMembers
 from app.models.podclubs import PodClubs
+from app.models.podcasts import Podcasts
 from app.models.roles import Roles
 from app.models.users import Users
 
@@ -39,9 +41,15 @@ def test_dummy_seed_creates_platform_and_club_role_examples(
     db_session.flush()
 
     _seed_dummy_data(db_session, roles)
-    original_club_count = db_session.query(PodClubs).count()
+    original_counts = {
+        model: db_session.query(model).count()
+        for model in (Users, PodClubs, PodClubMembers, Podcasts, Episodes)
+    }
     _seed_dummy_data(db_session, roles)
-    assert db_session.query(PodClubs).count() == original_club_count
+    assert {
+        model: db_session.query(model).count()
+        for model in original_counts
+    } == original_counts
 
     demo_admin = (
         db_session.query(Users)

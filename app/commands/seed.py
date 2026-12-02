@@ -291,17 +291,6 @@ def _seed_dummy_data(
         for username, email, role_name in DUMMY_USERS
     }
 
-    if (
-        db.query(PodClubs.id)
-        .filter(PodClubs.name == "PodClub Demo One")
-        .first()
-        is not None
-    ):
-        print(
-            "Demo club marker already exists; skipping demo clubs and sample content."
-        )
-        return
-
     clubs: dict[str, PodClubs] = {}
     for name, owner_name in (
         ("PodClub Demo One", "alice"),

@@ -381,14 +381,16 @@ The Phase 1B migration creates the required platform role rows as part of the
 migration when they are missing. The normal seed then runs after all migrations
 to add permissions and the environment-configured super-admin user.
 
-This deployment intentionally also seeds the demo users and content. The demo
-seed skips creating its clubs and sample content when `PodClub Demo One` already
-exists; role/permission reconciliation, the environment-configured super-admin,
-and ID-sequence synchronization still run. The demo includes a platform admin
-login, so set a unique, strong `DEMO_PASSWORD` in Render and treat these public
-demo accounts as real production accounts. WebSocket state is held in process
-memory, so deployment must use exactly one worker. Multiple workers or replicas
-will not share connections or events.
+This deployment intentionally also seeds the demo users and content. Seeding
+uses natural keys (such as username, club name, and podcast title), skips rows
+that already exist, and fills in missing demo rows on a later start. It does not
+insert fixed IDs or recreate tables. Role/permission reconciliation, the
+environment-configured super-admin, and ID-sequence synchronization still run.
+The demo includes a platform admin login, so set a unique, strong
+`DEMO_PASSWORD` in Render and treat these public demo accounts as real
+production accounts. WebSocket state is held in process memory, so deployment
+must use exactly one worker. Multiple workers or replicas will not share
+connections or events.
 
 ### Environment variables
 
