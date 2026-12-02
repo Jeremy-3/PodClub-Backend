@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     CORS_ORIGIN_REGEX: Optional[str] = None
 
     SUPABASE_URL: Optional[str] = None
+    SUPABASE_SECRET_KEY: Optional[str] = None
     SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
     SUPABASE_STORAGE_BUCKET: str = "podclub-media"
     MAX_AUDIO_MB: int = 50
@@ -71,6 +72,10 @@ class Settings(BaseSettings):
     SUPERADMIN_NAME: Optional[str] = None
     SUPERADMIN_EMAIL: Optional[str] = None
     SUPERADMIN_PASSWORD: Optional[str] = None
+
+    @property
+    def supabase_storage_key(self) -> Optional[str]:
+        return self.SUPABASE_SECRET_KEY or self.SUPABASE_SERVICE_ROLE_KEY
 
     @field_validator("DATABASE_URL", "DATABASE_URL_TEST", mode="before")
     @classmethod
