@@ -33,7 +33,7 @@ MIME_BY_EXTENSION = {
 
 
 def is_configured() -> bool:
-    return bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY)
+    return bool(settings.SUPABASE_URL and settings.supabase_storage_key)
 
 
 def clamp_audio_duration(duration: int) -> int:
@@ -51,8 +51,8 @@ def require_storage() -> None:
 def _headers() -> dict[str, str]:
     require_storage()
     return {
-        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.supabase_storage_key}",
+        "apikey": settings.supabase_storage_key,
     }
 
 
@@ -62,7 +62,7 @@ def _storage_url() -> str:
 
 def _storage_error_detail(response: httpx.Response) -> str:
     detail = response.text.strip()
-    secret = settings.SUPABASE_SERVICE_ROLE_KEY
+    secret = settings.supabase_storage_key
     if secret:
         detail = detail.replace(secret, "[redacted]")
     return detail[:500] or "Supabase returned an empty error response"
@@ -118,7 +118,7 @@ def setup_bucket() -> str:
     if not is_configured():
         raise RuntimeError(
             "Supabase Storage is not configured; set SUPABASE_URL and "
-            "SUPABASE_SERVICE_ROLE_KEY"
+            "SUPABASE_SECRET_KEY"
         )
     headers = _headers()
     bucket_url = f"{_storage_url()}/bucket"

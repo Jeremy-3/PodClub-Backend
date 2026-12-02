@@ -25,6 +25,14 @@ def test_database_url_normalization():
     assert "sslmode" not in local_url
 
 
+def test_settings_support_current_and_legacy_supabase_server_keys():
+    current = Settings(_env_file=None, SUPABASE_SECRET_KEY="current")
+    legacy = Settings(_env_file=None, SUPABASE_SERVICE_ROLE_KEY="legacy")
+
+    assert current.supabase_storage_key == "current"
+    assert legacy.supabase_storage_key == "legacy"
+
+
 @pytest.mark.parametrize(
     ("kind", "filename", "mime"),
     [
@@ -185,7 +193,7 @@ def test_signed_upload_response_has_no_service_role_key(monkeypatch):
             return {"token": "redacted-upload-token"}
 
     monkeypatch.setattr(media.settings, "SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setattr(media.settings, "SUPABASE_SERVICE_ROLE_KEY", "secret")
+    monkeypatch.setattr(media.settings, "SUPABASE_SECRET_KEY", "secret")
     monkeypatch.setattr(media.settings, "SUPABASE_STORAGE_BUCKET", "podclub-media")
     monkeypatch.setattr(media.httpx, "post", lambda *args, **kwargs: Response())
 

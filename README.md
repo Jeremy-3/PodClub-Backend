@@ -397,7 +397,7 @@ will not share connections or events.
 | `CORS_ORIGINS` | Yes | `["https://app.example.com"]` |
 | `CORS_ORIGIN_REGEX` | No | `^https://.*\.vercel\.app$` |
 | `SUPABASE_URL` | Yes | `https://<project-ref>.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes, server only | Supabase service-role key |
+| `SUPABASE_SECRET_KEY` | Yes, server only | Supabase `sb_secret_...` key |
 | `SUPABASE_STORAGE_BUCKET` | No | `podclub-media` |
 | `MAX_AUDIO_MB` | No | `50` |
 | `MAX_IMAGE_MB` | No | `5` |
@@ -408,8 +408,10 @@ will not share connections or events.
 | `ENABLE_DOCS` | No | `false` in production if Swagger should be hidden |
 
 Supabase keys must never be placed in Vercel/frontend environment variables or
-returned by API responses. Only the service-role key is needed by this backend;
-plain browser uploads use the server-signed URL and do not require a public key.
+returned by API responses. Set Render's `SUPABASE_SECRET_KEY` to the project's
+server-side `sb_secret_...` key. The backend also accepts the legacy
+`SUPABASE_SERVICE_ROLE_KEY` environment variable during migration. Plain browser
+uploads use the server-signed URL and do not require a public key.
 
 ## Tests
 
