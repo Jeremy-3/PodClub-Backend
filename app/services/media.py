@@ -60,6 +60,14 @@ def _storage_url() -> str:
     return settings.SUPABASE_URL.rstrip("/") + "/storage/v1"
 
 
+def _storage_error_detail(response: httpx.Response) -> str:
+    detail = response.text.strip()
+    secret = settings.SUPABASE_SERVICE_ROLE_KEY
+    if secret:
+        detail = detail.replace(secret, "[redacted]")
+    return detail[:500] or "Supabase returned an empty error response"
+
+
 def create_signed_upload_url(path: str) -> dict:
     require_storage()
     signed_url = f"{_storage_url()}/object/upload/sign/{settings.SUPABASE_STORAGE_BUCKET}/{path}"
@@ -123,7 +131,10 @@ def setup_bucket() -> str:
             timeout=30,
         )
     elif response.status_code >= 400:
-        raise RuntimeError(f"Could not inspect Supabase bucket: {response.status_code}")
+        raise RuntimeError(
+            "Could not inspect Supabase bucket "
+            f"(HTTP {response.status_code}): {_storage_error_detail(response)}"
+        )
     else:
         response = httpx.put(
             f"{bucket_url}/{settings.SUPABASE_STORAGE_BUCKET}",
@@ -133,7 +144,10 @@ def setup_bucket() -> str:
         )
 
     if response.status_code >= 400:
-        raise RuntimeError(f"Could not configure Supabase bucket: {response.status_code}")
+        raise RuntimeError(
+            "Could not configure Supabase bucket "
+            f"(HTTP {response.status_code}): {_storage_error_detail(response)}"
+        )
     return settings.SUPABASE_STORAGE_BUCKET
 
 
