@@ -68,6 +68,19 @@ def _storage_error_detail(response: httpx.Response) -> str:
     return detail[:500] or "Supabase returned an empty error response"
 
 
+def _bucket_not_found(response: httpx.Response) -> bool:
+    if response.status_code == 404:
+        return True
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and (
+        body.get("code") == "NoSuchBucket"
+        or str(body.get("statusCode")) == "404"
+    )
+
+
 def create_signed_upload_url(path: str) -> dict:
     require_storage()
     signed_url = f"{_storage_url()}/object/upload/sign/{settings.SUPABASE_STORAGE_BUCKET}/{path}"
@@ -123,7 +136,7 @@ def setup_bucket() -> str:
         headers=headers,
         timeout=30,
     )
-    if response.status_code == 404:
+    if _bucket_not_found(response):
         response = httpx.post(
             bucket_url,
             headers=headers,
