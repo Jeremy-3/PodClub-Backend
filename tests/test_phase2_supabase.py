@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -123,6 +124,23 @@ def test_episode_duration_clamping():
         21600,
         21600,
     ]
+
+
+@pytest.mark.parametrize(
+    ("status_code", "body", "expected"),
+    [
+        (404, {}, True),
+        (400, {"statusCode": "404", "code": "NoSuchBucket"}, True),
+        (400, {"error": "Invalid API key"}, False),
+        (500, "not json", False),
+    ],
+)
+def test_bucket_not_found_response_formats(status_code, body, expected):
+    if isinstance(body, dict):
+        response = httpx.Response(status_code, json=body)
+    else:
+        response = httpx.Response(status_code, text=body)
+    assert media._bucket_not_found(response) is expected
 
 
 def test_rls_migration_guard(db_session):
