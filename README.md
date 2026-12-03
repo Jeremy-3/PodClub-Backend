@@ -366,7 +366,7 @@ Render uses `PYTHON_VERSION` when configured; otherwise the root
 which satisfies Supabase Realtime's minimum Pydantic requirement.
 
 ```text
-alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed --dummy && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
+alembic upgrade head && python -m app.commands.seed --dummy && python -m app.commands.setup_storage && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
 ```
 
 `alembic upgrade head` applies only migrations that have not already run; it
@@ -391,6 +391,10 @@ The demo includes a platform admin login, so set a unique, strong
 production accounts. WebSocket state is held in process memory, so deployment
 must use exactly one worker. Multiple workers or replicas will not share
 connections or events.
+
+The start command seeds the database before configuring Storage. This way, a
+Storage setup error does not prevent the demo database seed from completing;
+the API process still starts only after Storage setup succeeds.
 
 ### Environment variables
 

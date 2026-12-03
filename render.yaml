@@ -41,4 +41,4 @@ services:
         sync: false
       - key: DEMO_PASSWORD
         sync: false
-    startCommand: alembic upgrade head && python -m app.commands.setup_storage && python -m app.commands.seed --dummy && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
+    startCommand: alembic upgrade head && python -m app.commands.seed --dummy && python -m app.commands.setup_storage && gunicorn -k uvicorn.workers.UvicornWorker -w 1 main:app --bind 0.0.0.0:$PORT --forwarded-allow-ips="*"
