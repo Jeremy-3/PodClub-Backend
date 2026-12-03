@@ -105,6 +105,7 @@ def _get_or_create_user(
     email: str,
     password: str,
     role_id: int,
+    sync_password: bool = False,
 ) -> Users:
     user = (
         db.query(Users)
@@ -123,6 +124,9 @@ def _get_or_create_user(
             )
         if user.role_id != role_id:
             user.role_id = role_id
+            db.flush()
+        if sync_password:
+            user.password_hash = hash_password(password)
             db.flush()
         return user
 
@@ -286,7 +290,12 @@ def _seed_dummy_data(
 ) -> None:
     users = {
         username: _get_or_create_user(
-            db, username, email, password, roles[role_name].id
+            db,
+            username,
+            email,
+            password,
+            roles[role_name].id,
+            sync_password=True,
         )
         for username, email, role_name in DUMMY_USERS
     }
