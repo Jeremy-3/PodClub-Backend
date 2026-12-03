@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from app.commands.seed import _seed_dummy_data, _sync_postgres_id_sequences
+from app.core.security import verify_password
 from app.core.perm_names import (
     ROLE_ADMIN,
     ROLE_CLUB_MEMBER,
@@ -57,6 +58,7 @@ def test_dummy_seed_creates_platform_and_club_role_examples(
         .one()
     )
     assert demo_admin.role.name == ROLE_ADMIN
+    assert verify_password("Password123!", demo_admin.password_hash)
 
     alice = db_session.query(Users).filter_by(username="alice").one()
     bob = db_session.query(Users).filter_by(username="bob").one()
